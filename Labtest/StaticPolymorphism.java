@@ -1,0 +1,18 @@
+public class StaticPolymorphism {
+    // Method overloading - different parameter types
+    int add(int a, int b) {
+        return a + b;
+    }
+    double add(double a, double b) {
+        return a + b;
+    }
+    int add(int a, int b, int c) {
+        return a + b + c;
+    }
+    public static void main(String[] args) {
+        StaticPolymorphism obj = new StaticPolymorphism();
+        System.out.println("Sum of two integers: " + obj.add(10, 20));
+        System.out.println("Sum of two doubles: " + obj.add(12.5, 7.5));
+        System.out.println("Sum of three integers: " + obj.add(5, 10, 15));
+    }
+}

@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Elevator System Interactive Architecture</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        /* Custom styles for specific interaction effects not covered by default Tailwind */
+        .step-active {
+            border-color: #f97316; /* Orange-500 */
+            background-color: #fff7ed; /* Orange-50 */
+            box-shadow: 0 4px 6px -1px rgba(249, 115, 22, 0.1), 0 2px 4px -1px rgba(249, 115, 22, 0.06);
+            transform: scale(1.02);
+        }
+        .step-inactive {
+            border-color: #e7e5e4; /* Stone-200 */
+            opacity: 0.6;
+        }
+        .transition-all-custom {
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 600px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 300px;
+            max-height: 400px;
+        }
+        @media (min-width: 768px) {
+            .chart-container {
+                height: 350px;
+            }
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #fafaf9; /* Stone-50 */
+            color: #44403c; /* Stone-700 */
+        }
+    </style>
+    <!-- Chosen Palette: Warm Neutrals (Stone/Warm Gray) with Orange Accents for activity and Blue for information. -->
+    <!-- Application Structure Plan: 
+         1. Header: System Status & Global Controls.
+         2. Lifecycle Dashboard: Interactive flow of the "System Level Activity" chart. User controls startup/shutdown.
+         3. Request Logic Simulator: Interactive implementation of the "Request Handling Activity". Users submit requests, see validation/scheduling logic visually, and populate a live chart.
+         4. Component Reference: Grid layout displaying the key terms (Controller, Generator, etc.) derived from the flashcards.
+         This structure moves from high-level system control to specific transaction logic, then to reference material, mimicking a real operational console.
+    -->
+    <!-- Visualization & Content Choices:
+         - Lifecycle: Vertical Step Steps (HTML/CSS/JS). Goal: Visualize the sequential startup process. Interaction: "Start System" button triggers sequential highlighting.
+         - Request Logic: Form + Progress Bar/Status Cards. Goal: Demonstrate the validation and scheduling logic. Interaction: User input drives the flow.
+         - Request Stats: Chart.js Bar Chart. Goal: Visualize the output of the "Scheduling Strategy". Interaction: Updates dynamically as requests are added.
+         - Component Grid: Info Cards. Goal: Define terms from flashcards. Interaction: Hover/Static display.
+    -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+</head>
+<body class="bg-stone-50 text-stone-800 min-h-screen flex flex-col">
+
+    <!-- Navigation / Header -->
+    <header class="bg-white border-b border-stone-200 shadow-sm sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex justify-between items-center">
+            <div class="flex items-center space-x-3">
+                <div class="w-8 h-8 bg-stone-800 rounded flex items-center justify-center text-white font-bold">E</div>
+                <h1 class="text-xl font-bold tracking-tight text-stone-900">Elevator System <span class="font-normal text-stone-500">Architectural View</span></h1>
+            </div>
+            <div class="flex items-center space-x-4">
+                <div class="text-sm font-medium">System Status: <span id="system-status-text" class="text-stone-500">Offline</span></div>
+                <div id="status-indicator" class="w-3 h-3 rounded-full bg-stone-300"></div>
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-grow container mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-12">
+
+        <!-- Intro -->
+        <section class="max-w-4xl mx-auto text-center">
+            <h2 class="text-3xl font-bold text-stone-900 mb-4">System Operational Dashboard</h2>
+            <p class="text-lg text-stone-600 leading-relaxed">
+                Welcome to the interactive Elevator System simulation. This dashboard translates architectural flowcharts into a functional model. 
+                Here you can manage the <strong>System Lifecycle</strong>, simulate the <strong>Request Handling Logic</strong>, and explore the core components that drive the elevator controller.
+            </p>
+        </section>
+
+        <!-- SECTION 1: SYSTEM LIFECYCLE -->
+        <section id="lifecycle-section" class="bg-white rounded-xl shadow-sm border border-stone-200 overflow-hidden">
+            <div class="p-6 border-b border-stone-100 bg-stone-50/50">
+                <h3 class="text-xl font-bold text-stone-900">1. System Level Activity Lifecycle</h3>
+                <p class="mt-2 text-stone-600">
+                    This module visualizes the high-level operational flow of the elevator system, from initialization to shutdown. 
+                    Use the controls to start the elevator threads and request generator, mimicking the "Start Elevator System" activity node.
+                </p>
+            </div>
+            
+            <div class="p-6 grid grid-cols-1 lg:grid-cols-3 gap-8">
+                <!-- Controls -->
+                <div class="lg:col-span-1 flex flex-col space-y-4 justify-center bg-stone-50 p-6 rounded-lg border border-stone-100">
+                    <h4 class="font-semibold text-stone-700">Operational Controls</h4>
+                    <button id="btn-start-system" onclick="startSystemLifecycle()" class="w-full py-3 px-4 bg-stone-800 hover:bg-stone-700 text-white rounded shadow transition-colors font-medium flex items-center justify-center gap-2">
+                        <span>▶ Start System</span>
+                    </button>
+                    <button id="btn-stop-system" onclick="stopSystemLifecycle()" class="w-full py-3 px-4 bg-white border border-stone-300 text-stone-600 hover:bg-stone-50 rounded shadow-sm transition-colors font-medium flex items-center justify-center gap-2 cursor-not-allowed opacity-50" disabled>
+                        <span>■ Shutdown Signal</span>
+                    </button>
+                    <div id="lifecycle-log" class="mt-4 h-32 overflow-y-auto text-xs font-mono bg-stone-900 text-green-400 p-3 rounded">
+                        > System ready...
+                    </div>
+                </div>
+
+                <!-- Visual Flow -->
+                <div class="lg:col-span-2 relative">
+                    <div class="absolute left-6 top-0 bottom-0 w-0.5 bg-stone-200"></div>
+                    
+                    <div class="space-y-6 relative">
+                        <!-- Step 1 -->
+                        <div id="step-init" class="lifecycle-step flex items-start gap-4 transition-all-custom opacity-50">
+                            <div class="w-12 h-12 rounded-full bg-white border-2 border-stone-300 flex-shrink-0 flex items-center justify-center z-10 text-stone-500 font-bold">1</div>
+                            <div class="bg-white p-4 rounded border border-stone-200 w-full shadow-sm">
+                                <h5 class="font-bold text-stone-800">Initialization</h5>
+                                <p class="text-sm text-stone-600">Configuration loaded, Controller started, Threads spawned.</p>
+                            </div>
+                        </div>
+
+                        <!-- Step 2 -->
+                        <div id="step-gen" class="lifecycle-step flex items-start gap-4 transition-all-custom opacity-50">
+                            <div class="w-12 h-12 rounded-full bg-white border-2 border-stone-300 flex-shrink-0 flex items-center justify-center z-10 text-stone-500 font-bold">2</div>
+                            <div class="bg-white p-4 rounded border border-stone-200 w-full shadow-sm">
+                                <h5 class="font-bold text-stone-800">Start Request Generator</h5>
+                                <p class="text-sm text-stone-600">System begins listening for source/destination signals.</p>
+                            </div>
+                        </div>
+
+                        <!-- Step 3 -->
+                        <div id="step-run" class="lifecycle-step flex items-start gap-4 transition-all-custom opacity-50">
+                            <div class="w-12 h-12 rounded-full bg-white border-2 border-stone-300 flex-shrink-0 flex items-center justify-center z-10 text-stone-500 font-bold">3</div>
+                            <div class="bg-white p-4 rounded border border-stone-200 w-full shadow-sm">
+                                <h5 class="font-bold text-stone-800">Continuous Operation</h5>
+                                <div class="flex items-center gap-2 mt-1">
+                                    <span class="animate-pulse w-2 h-2 bg-green-500 rounded-full hidden" id="pulse-dot"></span>
+                                    <p class="text-sm text-stone-600">Processing requests loop...</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Step 4 -->
+                        <div id="step-shutdown" class="lifecycle-step flex items-start gap-4 transition-all-custom opacity-50">
+                            <div class="w-12 h-12 rounded-full bg-white border-2 border-stone-300 flex-shrink-0 flex items-center justify-center z-10 text-stone-500 font-bold">4</div>
+                            <div class="bg-white p-4 rounded border border-stone-200 w-full shadow-sm">
+                                <h5 class="font-bold text-stone-800">Shutdown & Statistics</h5>
+                                <p class="text-sm text-stone-600">Stop generator, halt elevators, print final report.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 2: REQUEST LOGIC SIMULATOR -->
+        <section id="simulator-section" class="bg-white rounded-xl shadow-sm border border-stone-200 overflow-hidden opacity-50 pointer-events-none transition-opacity duration-500">
+            <div class="p-6 border-b border-stone-100 bg-stone-50/50">
+                <h3 class="text-xl font-bold text-stone-900">2. Request Handling Logic</h3>
+                <p class="mt-2 text-stone-600">
+                    Interact with the system's core logic. Create a request to see how the <strong>Controller</strong> validates inputs, applies the <strong>Scheduling Strategy</strong>, and assigns the job to an <strong>Elevator Queue</strong>.
+                </p>
+            </div>
+
+            <div class="p-6 grid grid-cols-1 lg:grid-cols-2 gap-8">
+                <!-- Input Column -->
+                <div class="space-y-6">
+                    <div class="bg-stone-50 p-6 rounded-lg border border-stone-200">
+                        <h4 class="font-semibold text-stone-800 mb-4">New Request Generator</h4>
+                        <div class="grid grid-cols-2 gap-4 mb-4">
+                            <div>
+                                <label class="block text-xs font-medium text-stone-500 uppercase tracking-wider mb-1">Source Floor</label>
+                                <select id="source-floor" class="w-full p-2 border border-stone-300 rounded focus:ring-2 focus:ring-stone-500 focus:outline-none bg-white">
+                                    <option value="1">Floor 1 (Lobby)</option>
+                                    <option value="2">Floor 2</option>
+                                    <option value="3">Floor 3</option>
+                                    <option value="4">Floor 4</option>
+                                    <option value="5">Floor 5</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-stone-500 uppercase tracking-wider mb-1">Dest Floor</label>
+                                <select id="dest-floor" class="w-full p-2 border border-stone-300 rounded focus:ring-2 focus:ring-stone-500 focus:outline-none bg-white">
+                                    <option value="1">Floor 1 (Lobby)</option>
+                                    <option value="2">Floor 2</option>
+                                    <option value="3">Floor 3</option>
+                                    <option value="4">Floor 4</option>
+                                    <option value="5">Floor 5</option>
+                                </select>
+                            </div>
+                        </div>
+                        <button onclick="submitRequest()" class="w-full bg-orange-600 hover:bg-orange-700 text-white font-bold py-2 px-4 rounded transition-colors shadow-sm">
+                            Generate Request
+                        </button>
+                    </div>
+
+                    <!-- Logic Visualization -->
+                    <div class="space-y-3">
+                        <h4 class="font-semibold text-stone-800">Processing Steps</h4>
+                        
+                        <!-- Logic Step 1 -->
+                        <div id="logic-validate" class="flex items-center justify-between p-3 bg-white border border-stone-200 rounded text-stone-400">
+                            <span class="font-medium">1. Controller Validation</span>
+                            <span class="status-icon">○</span>
+                        </div>
+                        
+                        <!-- Logic Step 2 -->
+                        <div id="logic-schedule" class="flex items-center justify-between p-3 bg-white border border-stone-200 rounded text-stone-400">
+                            <span class="font-medium">2. Scheduling Strategy</span>
+                            <span class="status-icon">○</span>
+                        </div>
+
+                        <!-- Logic Step 3 -->
+                        <div id="logic-queue" class="flex items-center justify-between p-3 bg-white border border-stone-200 rounded text-stone-400">
+                            <span class="font-medium">3. Add to Elevator Queue</span>
+                            <span class="status-icon">○</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Visualization Column -->
+                <div class="flex flex-col justify-start space-y-4">
+                    <h4 class="font-semibold text-stone-800">Request Distribution (Live Stats)</h4>
+                    <p class="text-sm text-stone-500">Visualizing demand per floor based on assigned requests.</p>
+                    <div class="bg-white p-4 rounded-lg border border-stone-200 shadow-sm flex-grow flex items-center justify-center">
+                        <div class="chart-container">
+                            <canvas id="requestChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 3: COMPONENT KNOWLEDGE BASE -->
+        <section class="bg-white rounded-xl shadow-sm border border-stone-200 overflow-hidden">
+            <div class="p-6 border-b border-stone-100 bg-stone-50/50">
+                <h3 class="text-xl font-bold text-stone-900">3. System Component Reference</h3>
+                <p class="mt-2 text-stone-600">
+                    Key terminology and component definitions essential for understanding the elevator system architecture.
+                </p>
+            </div>
+            <div class="p-6 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <!-- Cards generated from JS based on flashcard data -->
+                <div class="card p-4 rounded border border-stone-200 hover:border-orange-300 hover:shadow-md transition-all cursor-help group bg-stone-50">
+                    <h4 class="font-bold text-stone-800 mb-2 group-hover:text-orange-600">Elevator Controller</h4>
+                    <p class="text-sm text-stone-600">The central brain that mediates between the request generator and individual elevator units.</p>
+                </div>
+                <div class="card p-4 rounded border border-stone-200 hover:border-orange-300 hover:shadow-md transition-all cursor-help group bg-stone-50">
+                    <h4 class="font-bold text-stone-800 mb-2 group-hover:text-orange-600">Request Generator</h4>
+                    <p class="text-sm text-stone-600">The component responsible for creating passenger requests with source and destination data.</p>
+                </div>
+                <div class="card p-4 rounded border border-stone-200 hover:border-orange-300 hover:shadow-md transition-all cursor-help group bg-stone-50">
+                    <h4 class="font-bold text-stone-800 mb-2 group-hover:text-orange-600">Scheduling Strategy</h4>
+                    <p class="text-sm text-stone-600">The algorithm (e.g., SCAN, LOOK) used to select the most efficient elevator for a request.</p>
+                </div>
+                <div class="card p-4 rounded border border-stone-200 hover:border-orange-300 hover:shadow-md transition-all cursor-help group bg-stone-50">
+                    <h4 class="font-bold text-stone-800 mb-2 group-hover:text-orange-600">Initialization Phase</h4>
+                    <p class="text-sm text-stone-600">The startup process involving configuration, controller setup, and starting elevator threads.</p>
+                </div>
+                <div class="card p-4 rounded border border-stone-200 hover:border-orange-300 hover:shadow-md transition-all cursor-help group bg-stone-50">
+                    <h4 class="font-bold text-stone-800 mb-2 group-hover:text-orange-600">Elevator Queue</h4>
+                    <p class="text-sm text-stone-600">Where a valid request is placed after being assigned to a specific elevator.</p>
+                </div>
+                <div class="card p-4 rounded border border-stone-200 hover:border-orange-300 hover:shadow-md transition-all cursor-help group bg-stone-50">
+                    <h4 class="font-bold text-stone-800 mb-2 group-hover:text-orange-600">Shutdown Signal</h4>
+                    <p class="text-sm text-stone-600">Triggers stop of generator, shutdown of elevators, and printing of statistics.</p>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <footer class="bg-stone-900 text-stone-400 py-8 mt-8">
+        <div class="container mx-auto px-4 text-center">
+            <p class="text-sm">Elevator System Interactive Dashboard &copy; 2025</p>
+            <p class="text-xs mt-2 text-stone-600">Generated from Logical Flowcharts & Architectural Diagrams</p>
+        </div>
+    </footer>
+
+    <script>
+        // --- State Management ---
+        const state = {
+            isRunning: false,
+            requests: [],
+            stats: {
+                floor1: 0,
+                floor2: 0,
+                floor3: 0,
+                floor4: 0,
+                floor5: 0
+            },
+            chart: null
+        };
+
+        // --- Logger Utility ---
+        function logMessage(msg) {
+            const logEl = document.getElementById('lifecycle-log');
+            const newEntry = document.createElement('div');
+            newEntry.textContent = `> ${msg}`;
+            logEl.appendChild(newEntry);
+            logEl.scrollTop = logEl.scrollHeight;
+        }
+
+        // --- Lifecycle Controller ---
+        function startSystemLifecycle() {
+            if (state.isRunning) return;
+            
+            // UI Updates
+            document.getElementById('btn-start-system').disabled = true;
+            document.getElementById('btn-start-system').classList.add('opacity-50', 'cursor-not-allowed');
+            document.getElementById('status-indicator').classList.remove('bg-stone-300', 'bg-red-500');
+            document.getElementById('status-indicator').classList.add('bg-yellow-400'); // Initializing
+            document.getElementById('system-status-text').textContent = "Initializing...";
+
+            logMessage("Starting System...");
+
+            // Step 1: Initialize
+            activateStep('step-init', 0);
+            setTimeout(() => {
+                logMessage("Loading Configuration...");
+                logMessage("Starting Elevator Threads...");
+                
+                // Step 2: Generator
+                activateStep('step-gen', 1000);
+                setTimeout(() => {
+                    logMessage("Request Generator Started.");
+                    
+                    // Step 3: Run
+                    activateStep('step-run', 1000);
+                    setTimeout(() => {
+                        state.isRunning = true;
+                        document.getElementById('pulse-dot').classList.remove('hidden');
+                        document.getElementById('system-status-text').textContent = "Online - Running";
+                        document.getElementById('system-status-text').classList.replace('text-stone-500', 'text-green-600');
+                        document.getElementById('status-indicator').classList.remove('bg-yellow-400');
+                        document.getElementById('status-indicator').classList.add('bg-green-500');
+                        
+                        // Enable Shutdown button
+                        const btnStop = document.getElementById('btn-stop-system');
+                        btnStop.disabled = false;
+                        btnStop.classList.remove('opacity-50', 'cursor-not-allowed');
+                        btnStop.classList.add('hover:bg-red-50', 'hover:text-red-600', 'border-red-200');
+
+                        // Enable Simulator Section
+                        const simSection = document.getElementById('simulator-section');
+                        simSection.classList.remove('opacity-50', 'pointer-events-none');
+                        
+                        logMessage("System entering continuous loop.");
+                    }, 1500);
+                }, 1500);
+            }, 1000);
+        }
+
+        function stopSystemLifecycle() {
+            if (!state.isRunning) return;
+
+            logMessage("Shutdown Signal Received.");
+            document.getElementById('btn-stop-system').disabled = true;
+            document.getElementById('pulse-dot').classList.add('hidden');
+            document.getElementById('system-status-text').textContent = "Shutting Down...";
+            
+            // Deactivate Run step
+            deactivateStep('step-run');
+
+            // Step 4: Shutdown
+            activateStep('step-shutdown', 500);
+            
+            setTimeout(() => {
+                logMessage("Stopping Request Generator...");
+                logMessage("Shutting down Elevators...");
+                logMessage("Printing Statistics...");
+                logMessage("System End.");
+                
+                state.isRunning = false;
+                document.getElementById('system-status-text').textContent = "Offline";
+                document.getElementById('system-status-text').classList.replace('text-green-600', 'text-stone-500');
+                document.getElementById('status-indicator').classList.remove('bg-green-500');
+                document.getElementById('status-indicator').classList.add('bg-stone-300');
+
+                // Disable Simulator
+                document.getElementById('simulator-section').classList.add('opacity-50', 'pointer-events-none');
+
+                // Reset Start Button
+                const btnStart = document.getElementById('btn-start-system');
+                btnStart.disabled = false;
+                btnStart.classList.remove('opacity-50', 'cursor-not-allowed');
+                
+                // Reset Stop Button style
+                const btnStop = document.getElementById('btn-stop-system');
+                btnStop.classList.remove('hover:bg-red-50', 'hover:text-red-600', 'border-red-200');
+                btnStop.classList.add('opacity-50', 'cursor-not-allowed');
+                
+                // Reset steps visuals after a moment
+                setTimeout(() => {
+                    document.querySelectorAll('.lifecycle-step').forEach(el => {
+                        el.classList.remove('step-active', 'opacity-100');
+                        el.classList.add('opacity-50');
+                    });
+                }, 2000);
+
+            }, 2000);
+        }
+
+        function activateStep(id, delay) {
+            setTimeout(() => {
+                const el = document.getElementById(id);
+                el.classList.remove('opacity-50');
+                el.classList.add('opacity-100', 'step-active');
+            }, delay);
+        }
+        
+        function deactivateStep(id) {
+            const el = document.getElementById(id);
+            el.classList.remove('step-active');
+            el.classList.add('step-inactive');
+        }
+
+        // --- Request Simulator Logic ---
+        function submitRequest() {
+            if (!state.isRunning) return;
+
+            const source = document.getElementById('source-floor').value;
+            const dest = document.getElementById('dest-floor').value;
+
+            // Visual Reset
+            resetLogicSteps();
+
+            // 1. Validation Logic
+            highlightLogicStep('logic-validate', 'processing');
+            
+            setTimeout(() => {
+                if (source === dest) {
+                    highlightLogicStep('logic-validate', 'error', 'Invalid: Source == Dest');
+                    alert("Error: Source and Destination cannot be the same.");
+                    return;
+                }
+                highlightLogicStep('logic-validate', 'success', 'Valid Request');
+
+                // 2. Scheduling Logic
+                setTimeout(() => {
+                    highlightLogicStep('logic-schedule', 'processing');
+                    setTimeout(() => {
+                        highlightLogicStep('logic-schedule', 'success', 'Strategy: Nearest Car');
+
+                        // 3. Queue Logic
+                        setTimeout(() => {
+                            highlightLogicStep('logic-queue', 'processing');
+                            setTimeout(() => {
+                                highlightLogicStep('logic-queue', 'success', `Added to Elevator ${Math.ceil(Math.random()*3)}`);
+                                updateStats(dest);
+                                logMessage(`Request handled: Floor ${source} -> ${dest}`);
+                            }, 600);
+                        }, 600);
+
+                    }, 800);
+                }, 600);
+
+            }, 800);
+        }
+
+        function highlightLogicStep(id, status, textOverride) {
+            const el = document.getElementById(id);
+            const icon = el.querySelector('.status-icon');
+            const text = el.querySelector('.font-medium');
+            
+            el.className = 'flex items-center justify-between p-3 border rounded transition-colors duration-300'; // reset base
+
+            if (status === 'processing') {
+                el.classList.add('bg-blue-50', 'border-blue-200', 'text-blue-700');
+                icon.innerHTML = '•••';
+            } else if (status === 'success') {
+                el.classList.add('bg-green-50', 'border-green-200', 'text-green-700');
+                icon.innerHTML = '✓';
+                if (textOverride) text.innerText = textOverride;
+            } else if (status === 'error') {
+                el.classList.add('bg-red-50', 'border-red-200', 'text-red-700');
+                icon.innerHTML = '⚠';
+                if (textOverride) text.innerText = textOverride;
+            }
+        }
+
+        function resetLogicSteps() {
+            const steps = [
+                {id: 'logic-validate', text: '1. Controller Validation'},
+                {id: 'logic-schedule', text: '2. Scheduling Strategy'},
+                {id: 'logic-queue', text: '3. Add to Elevator Queue'}
+            ];
+            
+            steps.forEach(step => {
+                const el = document.getElementById(step.id);
+                el.className = 'flex items-center justify-between p-3 bg-white border border-stone-200 rounded text-stone-400';
+                el.querySelector('.font-medium').innerText = step.text;
+                el.querySelector('.status-icon').innerText = '○';
+            });
+        }
+
+        function updateStats(destFloor) {
+            const key = `floor${destFloor}`;
+            state.stats[key]++;
+            
+            // Update Chart
+            state.chart.data.datasets[0].data = Object.values(state.stats);
+            state.chart.update();
+        }
+
+        // --- Chart Initialization ---
+        document.addEventListener('DOMContentLoaded', () => {
+            const ctx = document.getElementById('requestChart').getContext('2d');
+            
+            state.chart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: ['Floor 1', 'Floor 2', 'Floor 3', 'Floor 4', 'Floor 5'],
+                    datasets: [{
+                        label: 'Requests to Destination',
+                        data: [0, 0, 0, 0, 0],
+                        backgroundColor: [
+                            'rgba(249, 115, 22, 0.7)', // Orange
+                            'rgba(249, 115, 22, 0.7)',
+                            'rgba(249, 115, 22, 0.7)',
+                            'rgba(249, 115, 22, 0.7)',
+                            'rgba(249, 115, 22, 0.7)'
+                        ],
+                        borderColor: [
+                            'rgb(249, 115, 22)',
+                            'rgb(249, 115, 22)',
+                            'rgb(249, 115, 22)',
+                            'rgb(249, 115, 22)',
+                            'rgb(249, 115, 22)'
+                        ],
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            grid: {
+                                color: '#f5f5f4' // stone-100
+                            }
+                        },
+                        x: {
+                            grid: {
+                                display: false
+                            }
+                        }
+                    },
+                    plugins: {
+                        legend: {
+                            display: false
+                        }
+                    }
+                }
+            });
+        });
+
+    </script>
+</body>
+</html>
